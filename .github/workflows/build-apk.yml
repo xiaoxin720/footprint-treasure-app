@@ -1,0 +1,94 @@
+name: 构建 Android 安装包
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  SITE: https://footprint-treasure.pages.dev
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: 抓取线上网页并改造成 App 形态
+        run: |
+          mkdir -p www resources
+          curl -fsSL -o www/index.html "$SITE/"
+          curl -fsSL -o www/manifest.webmanifest "$SITE/manifest.webmanifest"
+          curl -fsSL -o resources/icon.png "$SITE/icons/icon-1024.png"
+          curl -fsSL -o resources/splash.png "$SITE/icons/splash.png"
+          python3 - <<'PY'
+          import io, os, sys
+          p = 'www/index.html'
+          s = io.open(p, encoding='utf-8').read()
+          base = os.environ.get('SITE', 'https://footprint-treasure.pages.dev') + '/api/'
+          if '__API_BASE__' not in s:
+              anchor = '<meta charset="utf-8"/>'
+              if anchor not in s:
+                  sys.exit('anchor not found')
+              s = s.replace(anchor, anchor + '\n<script>window.__API_BASE__="' + base + '";</script>', 1)
+          guard = "if ('serviceWorker' in navigator && location.protocol === 'https:') {"
+          if guard in s:
+              s = s.replace(guard, "if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.Capacitor && location.hostname !== 'localhost') {", 1)
+          io.open(p, 'w', encoding='utf-8').write(s)
+          print('web layer patched, size', len(s))
+          PY
+
+      - name: 安装依赖
+        run: npm install --no-audit --no-fund
+
+      - name: 生成 Android 工程并同步
+        run: |
+          npx cap add android
+          npx cap sync android
+
+      - name: 写入定位与网络权限
+        run: |
+          python3 - <<'PY'
+          import io
+          p = 'android/app/src/main/AndroidManifest.xml'
+          s = io.open(p, encoding='utf-8').read()
+          perms = ('    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n'
+                   '    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n'
+                   '    <uses-permission android:name="android.permission.INTERNET" />\n')
+          if 'ACCESS_FINE_LOCATION' not in s:
+              s = s.replace('<application', perms + '    <application', 1)
+          io.open(p, 'w', encoding='utf-8').write(s)
+          print('manifest patched')
+          PY
+
+      - name: 生成多尺寸图标与启动图
+        run: npx --yes @capacitor/assets generate --android --iconBackgroundColor '#04060C' --splashBackgroundColor '#04060C'
+
+      - name: 编译 APK
+        run: cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+
+      - name: 重命名
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk "我的足迹藏宝图.apk"
+
+      - name: 发布到 Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: 我的足迹藏宝图 v1.0.${{ github.run_number }}
+          body: |
+            安卓安装包。首次安装时系统会提示「允许安装未知来源应用」，允许后即可安装。
+
+            打开后自动定位，点亮你所在的区县；影像上传到云端私库，换手机用同一账号登录即可全部取回。
+          files: 我的足迹藏宝图.apk

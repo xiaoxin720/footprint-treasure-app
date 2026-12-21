@@ -1,0 +1,13 @@
+{
+  "appId": "com.footprint.treasure",
+  "appName": "我的足迹藏宝图",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#04060C"
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}
