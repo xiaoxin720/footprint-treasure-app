@@ -8,6 +8,8 @@
     "backgroundColor": "#04060C"
   },
   "server": {
-    "androidScheme": "https"
+    "url": "https://footprint-treasure.pages.dev",
+    "androidScheme": "https",
+    "cleartext": false
   }
 }
