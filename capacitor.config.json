@@ -1,6 +1,6 @@
 {
   "appId": "com.footprint.treasure",
-  "appName": "我的足迹藏宝图",
+  "appName": "足迹藏宝图",
   "webDir": "www",
   "bundledWebRuntime": false,
   "android": {
