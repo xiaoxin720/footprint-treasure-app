@@ -81,16 +81,17 @@ jobs:
           import io
           p = 'android/app/build.gradle'
           s = io.open(p, encoding='utf-8').read()
-          sign = """
-    signingConfigs {
-        release {
-            storeFile file("footprint.jks")
-            storePassword "footprint2026"
-            keyAlias "footprint"
-            keyPassword "footprint2026"
-        }
-    }
-"""
+          sign = '\n' + '\n'.join([
+              '    signingConfigs {',
+              '        release {',
+              "            storeFile file('footprint.jks')",
+              "            storePassword 'footprint2026'",
+              "            keyAlias 'footprint'",
+              "            keyPassword 'footprint2026'",
+              '        }',
+              '    }',
+              ''
+          ])
           if 'signingConfigs' not in s:
               s = s.replace('    buildTypes {', sign + '\n    buildTypes {', 1)
               s = s.replace('    buildTypes {\n        release {', '    buildTypes {\n        release {\n            signingConfig signingConfigs.release', 1)
